@@ -35,3 +35,5 @@ Thumbs.db
 
 # Supabase
 .supabase/
+.vercel/
+*.tsbuildinfo

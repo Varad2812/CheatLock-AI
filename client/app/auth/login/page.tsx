@@ -7,6 +7,19 @@ import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Lock, Mail, ArrowLeft } from 'lucide-react';
 
+const demoAccounts = [
+  {
+    role: 'Student',
+    email: process.env.NEXT_PUBLIC_DEMO_STUDENT_EMAIL || '',
+    password: process.env.NEXT_PUBLIC_DEMO_STUDENT_PASSWORD || '',
+  },
+  {
+    role: 'Teacher',
+    email: process.env.NEXT_PUBLIC_DEMO_TEACHER_EMAIL || '',
+    password: process.env.NEXT_PUBLIC_DEMO_TEACHER_PASSWORD || '',
+  },
+].filter((account) => account.email && account.password);
+
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -19,17 +32,20 @@ export default function Login() {
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
       if (error) throw error;
 
-      const { data: user } = await supabase
+      const { data: user, error: profileError } = await supabase
         .from('users')
         .select('role')
         .eq('id', data.user.id)
         .single();
+
+      if (profileError) throw profileError;
+      if (!user) throw new Error('Your account profile is not ready. Please contact the project owner.');
 
       toast.success('Welcome back!');
 
@@ -76,13 +92,36 @@ export default function Login() {
             <p className="text-gray-600">Sign in to your account</p>
           </div>
           
+          {demoAccounts.length > 0 && (
+            <section aria-label="Demo accounts" className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4">
+              <h2 className="font-semibold text-blue-950">Try a demo account</h2>
+              <p className="mt-1 text-sm text-blue-900">Shared sample classroom. Camera and microphone recording are off for these public demo accounts.</p>
+              <div className="mt-3 space-y-3">
+                {demoAccounts.map((account) => (
+                  <div key={account.role} className="rounded-lg bg-white p-3 text-sm">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <strong>{account.role}</strong>
+                      <button type="button" onClick={() => { setEmail(account.email); setPassword(account.password); }} className="font-semibold text-blue-700 hover:underline">
+                        Use {account.role.toLowerCase()} demo
+                      </button>
+                    </div>
+                    <p className="break-all">Email: <code>{account.email}</code></p>
+                    <p>Password: <code>{account.password}</code></p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold mb-2 text-gray-700">Email Address</label>
+              <label htmlFor="login-email" className="block text-sm font-semibold mb-2 text-gray-700">Email Address</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
                   type="email"
+                  id="login-email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
@@ -93,11 +132,13 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-2 text-gray-700">Password</label>
+              <label htmlFor="login-password" className="block text-sm font-semibold mb-2 text-gray-700">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
                   type="password"
+                  id="login-password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-11 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"

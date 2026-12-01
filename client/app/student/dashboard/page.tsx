@@ -12,6 +12,7 @@ export default function StudentDashboard() {
   const [availableExams, setAvailableExams] = useState<Exam[]>([]);
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isDemoUser, setIsDemoUser] = useState(false);
 
   useEffect(() => {
     checkAuth();
@@ -27,13 +28,14 @@ export default function StudentDashboard() {
 
     const { data: userData } = await supabase
       .from('users')
-      .select('role')
+      .select('role, is_demo')
       .eq('id', user.id)
       .single();
 
     if (userData?.role !== 'student') {
       router.push('/');
     }
+    setIsDemoUser(Boolean(userData?.is_demo));
   }
 
   async function loadData() {
@@ -93,6 +95,16 @@ export default function StudentDashboard() {
     router.push('/');
   }
 
+  async function resetDemoAttempts() {
+    const { error } = await supabase.rpc('reset_demo_attempts');
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success('Sample attempts reset. You can try the demo exam again.');
+    await loadData();
+  }
+
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
   }
@@ -124,6 +136,12 @@ export default function StudentDashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-6 py-8">
+        {isDemoUser && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+            <p className="text-sm text-blue-950">Shared demo classroom. All exams and reports here use sample data.</p>
+            <button onClick={resetDemoAttempts} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-blue-800 shadow-sm">Reset my demo attempts</button>
+          </div>
+        )}
         {/* Stats Cards */}
         <div className="grid md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
