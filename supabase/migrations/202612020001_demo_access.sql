@@ -9,6 +9,13 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAU
 ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
 ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
 
+-- These tables were disabled in the restored database. Policies require RLS to be on.
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exam_attempts ENABLE ROW LEVEL SECURITY;
+
 -- Role lookups must not recursively invoke the RLS policies on public.users.
 CREATE OR REPLACE FUNCTION cheatlock_private.current_user_role()
 RETURNS public.user_role LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
@@ -36,6 +43,31 @@ WITH CHECK (cheatlock_private.current_user_role() = 'admin');
 DROP POLICY IF EXISTS "Admins can update users" ON public.users;
 CREATE POLICY "Admins can update users" ON public.users FOR UPDATE TO authenticated
 USING (cheatlock_private.current_user_role() = 'admin') WITH CHECK (cheatlock_private.current_user_role() = 'admin');
+
+DROP POLICY IF EXISTS "Admins can delete users" ON public.users;
+CREATE POLICY "Admins can delete users" ON public.users FOR DELETE TO authenticated
+USING (cheatlock_private.current_user_role() = 'admin');
+
+-- Preserve teachers' report access to students in their own classes or exam attempts.
+CREATE OR REPLACE FUNCTION cheatlock_private.teacher_can_read_student(student_uuid uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT cheatlock_private.current_user_role() = 'teacher' AND (
+    EXISTS (SELECT 1 FROM public.exams e JOIN public.exam_attempts a ON a.exam_id = e.id
+      WHERE e.teacher_id = auth.uid() AND a.student_id = student_uuid)
+    OR EXISTS (SELECT 1 FROM public.classes c JOIN public.users u ON u.class_id = c.id
+      WHERE c.teacher_id = auth.uid() AND u.id = student_uuid)
+  )
+$$;
+REVOKE ALL ON FUNCTION cheatlock_private.teacher_can_read_student(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION cheatlock_private.teacher_can_read_student(uuid) TO authenticated;
+DROP POLICY IF EXISTS "Teachers can read their students" ON public.users;
+CREATE POLICY "Teachers can read their students" ON public.users FOR SELECT TO authenticated
+USING (role = 'student' AND cheatlock_private.teacher_can_read_student(id));
+
+DROP POLICY IF EXISTS "Teachers can delete their exams" ON public.exams;
+CREATE POLICY "Teachers can delete their exams" ON public.exams FOR DELETE TO authenticated
+USING (teacher_id = auth.uid());
 
 -- New signups always start as students; role metadata supplied by a client is ignored.
 CREATE OR REPLACE FUNCTION cheatlock_private.handle_new_user()
