@@ -193,6 +193,8 @@ Create and confirm the new `cheatlock.demo.student@example.com` and
 `cheatlock.demo.teacher@example.com` Auth users, then run `supabase/seed_demo.sql` to assign their
 demo roles and create sample exams. Never reuse an existing personal account for this setup.
 The sample student can reset its own demo attempts from its dashboard.
+Public demo sessions use real authentication, quizzes, submissions, and reports, but do not record
+visitors' cameras or microphones. Normal student accounts retain the proctoring workflow.
 
 ### Student Exam Interface
 - Fullscreen proctored environment

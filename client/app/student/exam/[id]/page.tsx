@@ -23,6 +23,7 @@ export default function TakeExam() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
+  const [isDemoExam, setIsDemoExam] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -34,6 +35,9 @@ export default function TakeExam() {
   }, [examId]);
 
   useEffect(() => {
+    if (loading || isDemoExam) return;
+    let previewStream: MediaStream | null = null;
+    let cancelled = false;
     // Initialize camera preview - keep it running throughout
     const initCamera = async () => {
       if (videoRef.current && !videoRef.current.srcObject) {
@@ -46,6 +50,11 @@ export default function TakeExam() {
             }, 
             audio: false 
           });
+          if (cancelled) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+          }
+          previewStream = stream;
           
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
@@ -80,7 +89,11 @@ export default function TakeExam() {
     };
 
     initCamera();
-  }, []);
+    return () => {
+      cancelled = true;
+      previewStream?.getTracks().forEach(track => track.stop());
+    };
+  }, [loading, isDemoExam]);
 
   async function loadExam() {
     try {
@@ -104,6 +117,11 @@ export default function TakeExam() {
       
       console.log('Exam loaded:', examData);
       setExam(examData);
+
+      const { data: profile, error: profileError } = await supabase
+        .from('users').select('is_demo').eq('id', user.id).single();
+      if (profileError) throw profileError;
+      setIsDemoExam(Boolean(profile?.is_demo && examData.is_demo));
 
       setTimeRemaining(examData.duration_minutes * 60);
       setLoading(false);
@@ -173,6 +191,10 @@ export default function TakeExam() {
       // Start exam immediately
       setExamStarted(true);
       toast.success('Exam started!');
+
+      // Shared public demo credentials must never record visitors' camera or microphone.
+      // Quizzes, submissions, and reports still use the real Supabase backend.
+      if (isDemoExam) return;
 
       // Load system settings from database
       const { data: settings } = await supabase
@@ -432,7 +454,7 @@ export default function TakeExam() {
     );
   }
 
-  if (questions.length === 0) {
+  if (examStarted && questions.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="max-w-md text-center bg-white rounded-2xl shadow-xl p-8">
@@ -461,7 +483,7 @@ export default function TakeExam() {
             </div>
             <div className="bg-purple-50 p-4 rounded-xl text-center">
               <p className="text-sm text-gray-600">Questions</p>
-              <p className="text-2xl font-bold">{questions.length}</p>
+              <p className="text-sm font-semibold mt-2">Loaded when you start</p>
             </div>
             <div className="bg-pink-50 p-4 rounded-xl text-center">
               <p className="text-sm text-gray-600">Total Marks</p>
@@ -469,6 +491,13 @@ export default function TakeExam() {
             </div>
           </div>
 
+          {isDemoExam && (
+            <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+              Shared demo: camera and microphone recording are off. Your quiz, score, and report are saved in the sample classroom.
+            </div>
+          )}
+
+          {!isDemoExam && <>
           <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6">
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-yellow-600" />
@@ -521,6 +550,8 @@ export default function TakeExam() {
             </p>
           </div>
 
+          </>}
+
           <button
             onClick={startExam}
             className="w-full py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 font-semibold text-lg shadow-lg transition-all"
@@ -541,7 +572,7 @@ export default function TakeExam() {
   return (
     <div className="exam-fullscreen exam-mode bg-white p-8" style={{ overflow: 'auto' }}>
       {/* Camera Preview - Fixed Position */}
-      <div className="fixed bottom-4 right-4 z-[9999]" style={{ position: 'fixed' }}>
+      {!isDemoExam && <div className="fixed bottom-4 right-4 z-[9999]" style={{ position: 'fixed' }}>
         <div className="bg-white rounded-lg shadow-2xl border-2 border-blue-300 overflow-hidden">
           <div className={`px-3 py-1 text-white text-xs font-semibold flex items-center gap-2 ${
             cameraActive ? 'bg-gradient-to-r from-green-600 to-blue-600' : 'bg-gradient-to-r from-blue-600 to-purple-600'
@@ -578,8 +609,10 @@ export default function TakeExam() {
             )}
           </div>
         </div>
-      </div>
+      </div>}
       <canvas ref={canvasRef} className="hidden" />
+
+      {isDemoExam && <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-950">Shared demo classroom · Camera and microphone recording are off.</p>}
 
       {/* Header */}
       <div className="flex justify-between items-center mb-6 pb-4 border-b">

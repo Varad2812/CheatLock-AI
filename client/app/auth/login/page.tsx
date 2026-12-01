@@ -95,7 +95,7 @@ export default function Login() {
           {demoAccounts.length > 0 && (
             <section aria-label="Demo accounts" className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4">
               <h2 className="font-semibold text-blue-950">Try a demo account</h2>
-              <p className="mt-1 text-sm text-blue-900">Public demo accounts. Use sample data only.</p>
+              <p className="mt-1 text-sm text-blue-900">Shared sample classroom. Camera and microphone recording are off for these public demo accounts.</p>
               <div className="mt-3 space-y-3">
                 {demoAccounts.map((account) => (
                   <div key={account.role} className="rounded-lg bg-white p-3 text-sm">
