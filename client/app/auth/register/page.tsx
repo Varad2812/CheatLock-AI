@@ -22,6 +22,7 @@ export default function Register() {
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password,
+        options: { data: { full_name: fullName.trim() } },
       });
 
       if (authError) throw authError;
@@ -30,18 +31,7 @@ export default function Register() {
         throw new Error('Registration failed');
       }
 
-      const { error: profileError } = await supabase
-        .from('users')
-        .insert({
-          id: authData.user.id,
-          email,
-          full_name: fullName,
-          role: 'student',
-        });
-
-      if (profileError) throw profileError;
-
-      toast.success('Account created! Please sign in.');
+      toast.success(authData.session ? 'Account created! Please sign in.' : 'Check your email to confirm your account, then sign in.');
       router.push('/auth/login');
     } catch (error: any) {
       toast.error(error.message || 'Registration failed');

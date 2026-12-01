@@ -105,22 +105,6 @@ export default function TakeExam() {
       console.log('Exam loaded:', examData);
       setExam(examData);
 
-      // Load questions
-      const { data: questionsData, error: questionsError } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('exam_id', examId)
-        .order('order_index');
-
-      if (questionsError) {
-        console.error('Questions load error:', questionsError);
-        throw questionsError;
-      }
-      
-      console.log('Questions loaded:', questionsData?.length || 0, 'questions');
-      console.log('Questions data:', questionsData);
-      setQuestions(questionsData || []);
-
       setTimeRemaining(examData.duration_minutes * 60);
       setLoading(false);
     } catch (error: any) {
@@ -172,6 +156,16 @@ export default function TakeExam() {
         }
         attemptData = newAttempt;
       }
+
+      // RLS allows question access only after this student's attempt exists.
+      const { data: questionsData, error: questionsError } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('exam_id', examId)
+        .order('order_index');
+      if (questionsError) throw questionsError;
+      if (!questionsData?.length) throw new Error('This exam has no published questions yet.');
+      setQuestions(questionsData);
 
       setAttempt(attemptData);
       attemptIdRef.current = attemptData.id; // Store in ref

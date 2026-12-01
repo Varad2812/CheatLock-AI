@@ -176,6 +176,24 @@ Student Login → Camera/Mic Check → Face Verification → Exam Starts
 
 ## 🎬 Demo
 
+### Public demo sign-in
+
+The login page can display dedicated student and teacher demo credentials, with buttons to fill the form.
+Create and verify those accounts in Supabase before setting `NEXT_PUBLIC_DEMO_STUDENT_EMAIL`,
+`NEXT_PUBLIC_DEMO_STUDENT_PASSWORD`, `NEXT_PUBLIC_DEMO_TEACHER_EMAIL`, and
+`NEXT_PUBLIC_DEMO_TEACHER_PASSWORD` in Vercel, then redeploy. These values are deliberately public;
+use accounts containing sample data and never publish an administrator's credentials.
+
+The application uses real Supabase authentication and persistence. No browser-only login bypass is added.
+
+Apply `supabase/migrations/202612020001_demo_access.sql` before deploying this version. It fixes the
+recursive profile policies, creates student profiles during signup, and adds restrictive policies so
+public demo accounts can access only their sample classroom. Existing non-demo records are preserved.
+Create and confirm the new `cheatlock.demo.student@example.com` and
+`cheatlock.demo.teacher@example.com` Auth users, then run `supabase/seed_demo.sql` to assign their
+demo roles and create sample exams. Never reuse an existing personal account for this setup.
+The sample student can reset its own demo attempts from its dashboard.
+
 ### Student Exam Interface
 - Fullscreen proctored environment
 - Live violation counter
