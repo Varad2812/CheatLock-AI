@@ -60,7 +60,6 @@ export interface Exam {
   start_time?: string;
   end_time?: string;
   is_active: boolean;
-  is_demo?: boolean;
   created_at: string;
   updated_at: string;
 }
